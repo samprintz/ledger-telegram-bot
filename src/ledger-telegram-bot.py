@@ -9,16 +9,16 @@ import dateparser
 # Default variables
 
 DEFAULT_TRANSACTION_FILE_DIR = "/data/transactions"
-TRANSACTION_FILE_NAME_PATTERN = "*-ledger-telegram-bot.tsv"
+TRANSACTION_FILE_SUFFIX = "-ledger-telegram-bot.tsv"
 
 TRANSACTION_FILE_DIR = os.environ.get(
     "LEDGER_TRANSACTION_FILE_DIR", DEFAULT_TRANSACTION_FILE_DIR)
 LEDGER_MAIN_TELEGRAM_USER_ID = os.environ.get("LEDGER_MAIN_TELEGRAM_USER_ID")
 
 
-def create_get_transaction_file(directory):
+def create_get_transaction_file(directory, suffix=TRANSACTION_FILE_SUFFIX):
     expanded_dir = os.path.expanduser(directory)
-    pattern = os.path.join(expanded_dir, TRANSACTION_FILE_NAME_PATTERN)
+    pattern = os.path.join(expanded_dir, f"*{suffix}")
     matches = glob.glob(pattern)
 
     if matches:
@@ -26,7 +26,7 @@ def create_get_transaction_file(directory):
 
     os.makedirs(expanded_dir, exist_ok=True)
     today = datetime.date.today().strftime("%Y-%m-%d")
-    return os.path.join(expanded_dir, f"{today}-ledger-telegram-bot.tsv")
+    return os.path.join(expanded_dir, f"{today}{suffix}")
 
 
 class Transaction:
@@ -171,10 +171,16 @@ def write_transaction(tx, username, directory):
     """
     transaction_file = create_get_transaction_file(directory)
     with open(transaction_file, "a") as f:
-        if username:
-            f.write(f"{tx.date}\t{tx.desc} ({username})\t{tx.amount}\n")
-        else:
-            f.write(f"{tx.date}\t{tx.desc}\t{tx.amount}\n")
+        f.write(format_transaction_line(tx, username))
+
+
+def format_transaction_line(tx, username):
+    """
+    Format a transaction as a line of the transaction file.
+    """
+    if username:
+        return f"{tx.date}\t{tx.desc} ({username})\t{tx.amount}\n"
+    return f"{tx.date}\t{tx.desc}\t{tx.amount}\n"
 
 
 def undo_last_transaction(directory):
