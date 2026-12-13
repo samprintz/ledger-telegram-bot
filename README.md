@@ -64,3 +64,18 @@ Groceries
 45,99
 yesterday
 ```
+
+### Notes
+
+Each reply of the bot has inline buttons:
+
+- **→ Notiz** moves the transaction from the transaction file
+  to the note file.
+- **Rückgängig** deletes the transaction.
+- **Als Notiz speichern** (on invalid messages) saves the message as note.
+
+Notes are free text hints for transactions
+that are imported from other sources, e.g. a bank account
+("PayPal 6,80 Geschenkpapier").
+They are written to `YYYY-MM-DD-ledger-telegram-bot-notizen.tsv`
+(columns: date, text).

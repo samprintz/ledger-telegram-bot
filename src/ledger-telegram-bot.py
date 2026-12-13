@@ -10,6 +10,11 @@ import dateparser
 
 DEFAULT_TRANSACTION_FILE_DIR = "/data/transactions"
 TRANSACTION_FILE_SUFFIX = "-ledger-telegram-bot.tsv"
+NOTE_FILE_SUFFIX = "-ledger-telegram-bot-notizen.tsv"
+
+BUTTON_TO_NOTE = "to_note"
+BUTTON_UNDO = "undo"
+BUTTON_SAVE_NOTE = "save_note"
 
 TRANSACTION_FILE_DIR = os.environ.get(
     "LEDGER_TRANSACTION_FILE_DIR", DEFAULT_TRANSACTION_FILE_DIR)
@@ -46,6 +51,7 @@ def handle_message(update, context):
     """
     message_text = update.message.text
     reply_text = ""
+    buttons = []
 
     try:
         if message_text.startswith("/"):
@@ -67,6 +73,7 @@ def handle_message(update, context):
             if len(errors):
                 for error in errors:
                     reply_text = error + "\n"
+                buttons = [("Als Notiz speichern", BUTTON_SAVE_NOTE)]
             else:
                 tx = read_data(message_text)
                 username = read_user(update.message.from_user)
@@ -78,12 +85,71 @@ def handle_message(update, context):
                     reply_text = f"Added {tx.desc}: {tx.amount} EUR ({date_string})"
                 timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 print(f"{timestamp} {reply_text}")
+                buttons = [("→ Notiz", BUTTON_TO_NOTE), ("Rückgängig", BUTTON_UNDO)]
 
-        update.message.reply_text(reply_text)
+        # Quote the message, so that a button can read it again
+        update.message.reply_text(
+            reply_text, quote=True, reply_markup=make_keyboard(buttons))
 
     except Exception as e:
         update.message.reply_text(f"Failed: {str(e)}")
         raise e
+
+
+def make_keyboard(buttons):
+    """
+    Build an inline keyboard from (label, action) pairs.
+    """
+    if not buttons:
+        return None
+    from telegram import InlineKeyboardButton, InlineKeyboardMarkup
+    return InlineKeyboardMarkup([[
+        InlineKeyboardButton(label, callback_data=action)
+        for label, action in buttons
+    ]])
+
+
+def handle_button(update, context):
+    """
+    Telegram event handler to process a pressed inline button.
+    """
+    query = update.callback_query
+    query.answer()
+    message = query.message.reply_to_message
+    if message is None:
+        query.edit_message_text("Failed: Original message not found")
+        return
+
+    username = read_user(message.from_user)
+    text = note_text(message.text)
+
+    if query.data == BUTTON_SAVE_NOTE:
+        write_note(datetime.date.today(), text, username, TRANSACTION_FILE_DIR)
+        reply_text = f"Notiz: {text}"
+    else:
+        tx = read_data(message.text)
+        line = format_transaction_line(tx, username)
+        if not remove_transaction(line, TRANSACTION_FILE_DIR):
+            reply_text = f"Not found (already imported?): {tx.desc}"
+        elif query.data == BUTTON_TO_NOTE:
+            # Without the date line, the date is in the note's date column
+            text = note_text("\n".join(message.text.split("\n")[:2]))
+            write_note(tx.date, text, username, TRANSACTION_FILE_DIR)
+            reply_text = f"Notiz: {text}"
+        else:
+            reply_text = f"Deleted {tx.desc}: {tx.amount} EUR"
+
+    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    print(f"{timestamp} {reply_text}")
+    query.edit_message_text(reply_text)
+
+
+def note_text(message_text):
+    """
+    Join the lines of a message to the single line text of a note.
+    """
+    lines = [line.strip() for line in message_text.split("\n")]
+    return " ".join(line for line in lines if line)
 
 
 def validate_message(inp):
@@ -183,6 +249,37 @@ def format_transaction_line(tx, username):
     return f"{tx.date}\t{tx.desc}\t{tx.amount}\n"
 
 
+def write_note(date, text, username, directory):
+    """
+    Write a note to the note file. Notes are no transactions, but hints
+    for transactions imported from other sources, e.g. the bank account.
+    """
+    note_file = create_get_transaction_file(directory, NOTE_FILE_SUFFIX)
+    with open(note_file, "a") as f:
+        if username:
+            f.write(f"{date}\t{text} ({username})\n")
+        else:
+            f.write(f"{date}\t{text}\n")
+
+
+def remove_transaction(line, directory):
+    """
+    Delete the last occurrence of a line from the transaction file.
+    Return whether it was found.
+    """
+    transaction_file = create_get_transaction_file(directory)
+    if not os.path.exists(transaction_file):
+        return False
+    with open(transaction_file, "r") as file:
+        lines = file.readlines()
+    if line not in lines:
+        return False
+    index = len(lines) - 1 - lines[::-1].index(line)
+    with open(transaction_file, "w") as file:
+        file.writelines(lines[:index] + lines[index + 1:])
+    return True
+
+
 def undo_last_transaction(directory):
     """
     Delete the last transaction from the text file.
@@ -197,7 +294,7 @@ def undo_last_transaction(directory):
 
 
 if __name__ == "__main__":
-    from telegram.ext import Updater, MessageHandler
+    from telegram.ext import Updater, MessageHandler, CallbackQueryHandler
     from telegram.ext.filters import Filters
 
     try:
@@ -210,5 +307,6 @@ if __name__ == "__main__":
 
     updater = Updater(TOKEN)
     updater.dispatcher.add_handler(MessageHandler(Filters.text, handle_message))
+    updater.dispatcher.add_handler(CallbackQueryHandler(handle_button))
     updater.start_polling()
     updater.idle()
