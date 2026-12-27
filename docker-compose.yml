@@ -8,6 +8,8 @@ services:
     environment:
       - LEDGER_BOT_TOKEN=${LEDGER_BOT_TOKEN}
       - LEDGER_TRANSACTION_FILE_DIR=${LEDGER_TRANSACTION_FILE_DIR}
+      - LEDGER_NOTE_FILE_DIR=${LEDGER_NOTE_FILE_DIR}
       - LEDGER_MAIN_TELEGRAM_USER_ID=${LEDGER_MAIN_TELEGRAM_USER_ID}
     volumes:
       - ./data/transactions:/data/transactions
+      - ./data/notes:/data/notes

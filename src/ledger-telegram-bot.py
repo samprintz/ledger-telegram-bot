@@ -9,6 +9,7 @@ import dateparser
 # Default variables
 
 DEFAULT_TRANSACTION_FILE_DIR = "/data/transactions"
+DEFAULT_NOTE_FILE_DIR = "/data/notes"
 TRANSACTION_FILE_SUFFIX = "-ledger-telegram-bot.tsv"
 NOTE_FILE_SUFFIX = "-ledger-telegram-bot-notizen.tsv"
 
@@ -18,6 +19,7 @@ BUTTON_SAVE_NOTE = "save_note"
 
 TRANSACTION_FILE_DIR = os.environ.get(
     "LEDGER_TRANSACTION_FILE_DIR", DEFAULT_TRANSACTION_FILE_DIR)
+NOTE_FILE_DIR = os.environ.get("LEDGER_NOTE_FILE_DIR") or DEFAULT_NOTE_FILE_DIR
 LEDGER_MAIN_TELEGRAM_USER_ID = os.environ.get("LEDGER_MAIN_TELEGRAM_USER_ID")
 
 
@@ -124,7 +126,7 @@ def handle_button(update, context):
     text = note_text(message.text)
 
     if query.data == BUTTON_SAVE_NOTE:
-        write_note(datetime.date.today(), text, username, TRANSACTION_FILE_DIR)
+        write_note(datetime.date.today(), text, username, NOTE_FILE_DIR)
         reply_text = f"Notiz: {text}"
     else:
         tx = read_data(message.text)
@@ -134,7 +136,7 @@ def handle_button(update, context):
         elif query.data == BUTTON_TO_NOTE:
             # Without the date line, the date is in the note's date column
             text = note_text("\n".join(message.text.split("\n")[:2]))
-            write_note(tx.date, text, username, TRANSACTION_FILE_DIR)
+            write_note(tx.date, text, username, NOTE_FILE_DIR)
             reply_text = f"Notiz: {text}"
         else:
             reply_text = f"Deleted {tx.desc}: {tx.amount} EUR"

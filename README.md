@@ -32,6 +32,7 @@ and import the transactions into your accounting software.
 |----------|-------------|----------|
 | `LEDGER_BOT_TOKEN` | Telegram bot token | Yes |
 | `LEDGER_TRANSACTION_FILE_DIR` | Path to transaction output files | No (default: `/data/transactions`) |
+| `LEDGER_NOTE_FILE_DIR` | Path to note files, kept apart from transactions | No (default: `/data/notes`) |
 | `LEDGER_MAIN_TELEGRAM_USER_ID` | Main user ID (others get name tagged in transactions) | No |
 
 ## Usage
@@ -78,4 +79,5 @@ Notes are free text hints for transactions
 that are imported from other sources, e.g. a bank account
 ("PayPal 6,80 Geschenkpapier").
 They are written to `YYYY-MM-DD-ledger-telegram-bot-notizen.tsv`
-(columns: date, text).
+(columns: date, text) in their own directory,
+so that the transaction directory holds only transactions.
